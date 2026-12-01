@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Президент: Глобальная Стратегия</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg: #0d1117; --panel: #161b22; --text: #c9d1d9;
+            --accent: #58a6ff; --green: #3fb950; --red: #f85149; --gold: #ffd700;
+        }
+        body {
+            background-color: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif;
+            margin: 0; padding: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+            user-select: none;
+        }
+
+        /* Шапка */
+        .top-bar {
+            background: var(--panel); padding: 10px 15px; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #30363d; font-size: 14px; font-weight: bold; z-index: 10;
+        }
+        .money { color: var(--green); } .army { color: var(--red); } .rep { color: var(--gold); }
+
+        /* Экраны */
+        .screen { flex: 1; display: none; flex-direction: column; overflow-y: auto; padding-bottom: 70px; }
+        .screen.active { display: flex; }
+
+        /* Вкладки */
+        .sub-tabs { display: flex; gap: 8px; padding: 10px; overflow-x: auto; background: var(--panel); border-bottom: 1px solid #30363d; }
+        .sub-tab { background: #21262d; color: #8b949e; padding: 8px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; white-space: nowrap; cursor: pointer; }
+        .sub-tab.active { background: var(--accent); color: #000; }
+
+        /* Контент */
+        .content { padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+        .card {
+            background: var(--panel); border: 1px solid #30363d; border-radius: 12px;
+            padding: 15px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .card-info { display: flex; flex-direction: column; gap: 5px; }
+        .card-title { font-size: 15px; font-weight: bold; color: #fff; }
+        .card-desc { font-size: 12px; color: #8b949e; }
+        
+        .btn-buy {
+            background: #238636; color: white; border: none; padding: 10px 15px;
+            border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; min-width: 80px;
+        }
+        .btn-buy:disabled { background: #30363d; color: #8b949e; }
+        .btn-red { background: var(--red); }
+
+        /* Карточки стран */
+        .country-card {
+            background: var(--panel); border: 1px solid #30363d; border-radius: 12px;
+            padding: 15px; display: flex; flex-direction: column; gap: 10px;
+        }
+        .country-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 16px;}
+        .country-stats { display: flex; justify-content: space-between; font-size: 12px; color: #8b949e; }
+        .country-actions { display: flex; gap: 10px; margin-top: 5px; }
+        .country-actions button { flex: 1; padding: 10px; font-size: 12px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; color: white;}
+
+        /* Нижнее меню */
+        .bottom-nav {
+            background: var(--panel); position: fixed; bottom: 0; width: 100%;
+            display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #30363d;
+            z-index: 100;
+        }
+        .nav-item { color: #8b949e; font-size: 11px; font-weight: bold; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; width: 20%;}
+        .nav-item.active { color: var(--accent); }
+        .nav-icon { font-size: 20px; }
+
+        /* Модалки */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;
+        }
+        .modal-content {
+            background: var(--panel); border: 1px solid var(--accent); border-radius: 16px;
+            padding: 20px; width: 100%; max-width: 400px; text-align: center;
+        }
+        .modal-title { font-size: 20px; font-weight: bold; color: var(--accent); margin-bottom: 15px; }
+        .modal-text { font-size: 14px; margin-bottom: 20px; line-height: 1.5;}
+
+        /* Экран загрузки/выбора */
+        #start-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+        .start-title { font-size: 32px; font-weight: 900; color: var(--accent); margin-bottom: 10px; text-shadow: 0 0 20px rgba(88,166,255,0.5); }
+        .country-select-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 400px; max-height: 60vh; overflow-y: auto; }
+        .select-btn { background: var(--panel); border: 1px solid #30363d; color: white; padding: 15px; border-radius: 12px; font-size: 14px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .select-btn span { font-size: 24px; }
+    </style>
+</head>
+<body>
+
+    <!-- ЭКРАН ЗАПУСКА -->
+    <div id="start-screen">
+        <div class="start-title">GLOBAL POWER</div>
+        <p style="color:#8b949e; margin-bottom: 20px;">Выберите свою страну</p>
+        <div class="country-select-list" id="start-list">
+            <!-- Генерируется JS -->
+        </div>
+    </div>
+
+    <!-- ИНТЕРФЕЙС -->
+    <div id="game-ui" style="display: none; height: 100%; flex-direction: column;">
+        <div class="top-bar">
+            <div>🏳️ <span id="ui-country">-</span></div>
+            <div>💰 <span class="money" id="ui-money">0</span></div>
+            <div>⚔️ <span class="army" id="ui-army">0</span></div>
+            <div>⭐ <span class="rep" id="ui-rep">100</span></div>
+        </div>
+
+        <!-- ЭКРАН 1: СТРАНА (Обзор) -->
+        <div id="screen-home" class="screen active">
+            <div class="content">
+                <div class="card" style="background: linear-gradient(135deg, #1e3c72, #2a5298);">
+                    <div class="card-info">
+                        <div class="card-title" style="font-size: 20px;">Государственный аппарат</div>
+                        <div class="card-desc" style="color: #fff;">Ход: <span id="ui-turn">1</span> / Месяц</div>
+                    </div>
+                    <button class="btn-buy" style="background: var(--gold); color: #000; font-size: 14px; padding: 15px 20px;" onclick="nextTurn()">След. ход ⏭️</button>
+                </div>
+                
+                <h3 style="margin-top: 10px; margin-bottom: 5px;">Государственные доходы</h3>
+                <div class="card">
+                    <div class="card-info">
+                        <div class="card-title">Базовый налог</div>
+                        <div class="card-desc">Обычный доход с граждан</div>
+                    </div>
+                    <div class="money" style="font-weight: bold;">+$3,000</div>
+                </div>
+                <div class="card">
+                    <div class="card-info">
+                        <div class="card-title">Доход с секторов</div>
+                        <div class="card-desc">Зависит от прокачки экономики</div>
+                    </div>
+                    <div class="money" id="ui-sec-income" style="font-weight: bold;">+$0</div>
+                </div>
+                <div class="card">
+                    <div class="card-info">
+                        <div class="card-title">Содержание армии</div>
+                        <div class="card-desc">Расходы на солдат</div>
+                    </div>
+                    <div class="army" id="ui-army-cost" style="font-weight: bold;">-$0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ЭКРАН 2: ЭКОНОМИКА -->
+        <div id="screen-eco" class="screen">
+            <div class="sub-tabs">
+                <div class="sub-tab active" onclick="switchEcoTab('economy', this)">💰 Экономика</div>
+                <div class="sub-tab" onclick="switchEcoTab('security', this)">🛡️ Безопасность</div>
+                <div class="sub-tab" onclick="switchEcoTab('social', this)">🏥 Социалка</div>
+                <div class="sub-tab" onclick="switchEcoTab('infra', this)">🏗️ Инфраструктура</div>
+            </div>
+            <div class="content" id="sectors-container"></div>
+        </div>
+
+        <!-- ЭКРАН 3: АРМИЯ -->
+        <div id="screen-army" class="screen">
+            <div class="content">
+                <div class="card">
+                    <div class="card-info"><div class="card-title">Пехота</div><div class="card-desc">+10 000 солдат</div></div>
+                    <button class="btn-buy" onclick="buyArmy(10000, 2000)">$2,000</button>
+                </div>
+                <div class="card">
+                    <div class="card-info"><div class="card-title">Танковый корпус</div><div class="card-desc">+50 000 солдат</div></div>
+                    <button class="btn-buy" onclick="buyArmy(50000, 8000)">$8,000</button>
+                </div>
+                <div class="card">
+                    <div class="card-info"><div class="card-title">Военная авиация</div><div class="card-desc">+150 000 солдат</div></div>
+                    <button class="btn-buy" onclick="buyArmy(150000, 20000)">$20,000</button>
+                </div>
+                <div class="card" style="border-color: var(--red);">
+                    <div class="card-info"><div class="card-title" style="color: var(--red);">💣 Ядерная бомба</div><div class="card-desc">Сносит 50% врага. -20 репутации</div></div>
+                    <button class="btn-buy btn-red" onclick="buyNuke()" id="btn-nuke">$50,000</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ЭКРАН 4: МИР (Список стран) -->
+        <div id="screen-world" class="screen">
+            <div class="content" id="world-container">
+                <!-- Список стран генерируется JS -->
+            </div>
+        </div>
+
+        <!-- ЭКРАН 5: БОНУСЫ (Реклама) -->
+        <div id="screen-bonus" class="screen">
+            <div class="content">
+                <div style="text-align: center; margin-top: 20px;">
+                    <h2 style="color: var(--gold);">Министерство Финансов</h2>
+                    <p style="color: #8b949e; font-size: 14px;">Посмотрите рекламный ролик, чтобы получить экстренное финансирование в казну.</p>
+                </div>
+                <div class="card" style="flex-direction: column; text-align: center; border-color: var(--gold);">
+                    <div style="font-size: 50px; margin-bottom: 10px;">📺</div>
+                    <div class="card-title">Спонсорский контракт</div>
+                    <div class="card-desc" style="margin-bottom: 15px;">Награда: <span class="money" style="font-weight: bold;">+$10,000</span></div>
+                    <!-- Сюда мы потом вставим реальный вызов Adsgram -->
+                    <button class="btn-buy" style="width: 100%; background: var(--gold); color: black; padding: 15px; font-size: 16px;" onclick="watchAd()">Смотреть рекламу</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- НИЖНЕЕ МЕНЮ -->
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="switchTab('home', this)"><span class="nav-icon">🏛️</span>Страна</div>
+            <div class="nav-item" onclick="switchTab('eco', this)"><span class="nav-icon">🏭</span>Экономика</div>
+            <div class="nav-item" onclick="switchTab('army', this)"><span class="nav-icon">⚔️</span>Армия</div>
+            <div class="nav-item" onclick="switchTab('world', this)"><span class="nav-icon">🌍</span>Мировая арена</div>
+            <div class="nav-item" onclick="switchTab('bonus', this)"><span class="nav-icon">🎁</span>Бонусы</div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА БИТВЫ -->
+    <div class="modal-overlay" id="battle-modal">
+        <div class="modal-content">
+            <div class="modal-title" id="battle-title">Война</div>
+            <div class="modal-text" id="battle-text"></div>
+            <button class="btn-buy btn-red" style="width:100%; padding: 15px; font-size: 16px;" id="btn-do-battle">Атаковать!</button>
+            <button class="btn-buy" style="width:100%; margin-top:10px; background:#30363d;" id="btn-close-battle">Отмена</button>
+        </div>
+    </div>
+
+    <script>
+        // --- БАЗА СТРАН (Для списка Мировой Арены) ---
+        const worldCountries = [
+            { id: "us", name: "США", flag: "🇺🇸", army: 250000 },
+            { id: "cn", name: "Китай", flag: "🇨🇳", army: 300000 },
+            { id: "ru", name: "Россия", flag: "🇷🇺", army: 150000 },
+            { id: "de", name: "Германия", flag: "🇩🇪", army: 80000 },
+            { id: "gb", name: "Британия", flag: "🇬🇧", army: 90000 },
+            { id: "fr", name: "Франция", flag: "🇫🇷", army: 85000 },
+            { id: "kz", name: "Казахстан", flag: "🇰🇿", army: 40000 },
+            { id: "ua", name: "Украина", flag: "🇺🇦", army: 60000 },
+            { id: "jp", name: "Япония", flag: "🇯🇵", army: 70000 },
+            { id: "in", name: "Индия", flag: "🇮🇳", army: 200000 }
+        ];
+
+        // --- СЕКТОРА ЭКОНОМИКИ ---
+        const sectors = {
+            banks: { name: "Банки", icon: "🏦", cat: "economy", lvl: 1, cost: 4000, desc: "+$500/мес" },
+            trade: { name: "Торговля", icon: "🚢", cat: "economy", lvl: 1, cost: 6000, desc: "+$800/мес" },
+            armyEco: { name: "Военпром", icon: "🏭", cat: "security", lvl: 1, cost: 5000, desc: "+5% силы" },
+            mvd: { name: "Полиция", icon: "🚓", cat: "security", lvl: 1, cost: 3000, desc: "+1000 арм/мес" },
+            med: { name: "Медицина", icon: "🏥", cat: "social", lvl: 1, cost: 3500, desc: "-5% расходов" },
+            edu: { name: "Образование", icon: "🏫", cat: "social", lvl: 1, cost: 2500, desc: "+5% репутации" },
+            roads: { name: "Дороги", icon: "🛣️", cat: "infra", lvl: 1, cost: 4500, desc: "+$300/мес" },
+            energy: { name: "Энергетика", icon: "⚡", cat: "infra", lvl: 1, cost: 5500, desc: "+$600/мес" }
+        };
+
+        // --- СОСТОЯНИЕ ---
+        let state = { money: 0, army: 0, turn: 1, rep: 100, hasNuke: false, playerCountry: null };
+        let currentEcoTab = 'economy';
+        let currentEnemy = null;
+
+        // --- СТАРТ ---
+        window.onload = () => {
+            const startList = document.getElementById('start-list');
+            worldCountries.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = 'select-btn';
+                btn.innerHTML = `<span>${c.flag}</span> ${c.name}`;
+                btn.onclick = () => startGame(c);
+                startList.appendChild(btn);
+            });
+        };
+
+        function startGame(country) {
+            state.playerCountry = country;
+            state.money = 15000;
+            state.army = country.army;
+
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-ui').style.display = 'flex';
+            document.getElementById('ui-country').innerText = country.name;
+
+            renderWorld();
+            renderSectors();
+            updateUI();
+        }
+
+        // --- ЛОГИКА И UI ---
+        function getBonuses() {
+            return {
+                income: (sectors.banks.lvl-1)*500 + (sectors.trade.lvl-1)*800 + (sectors.roads.lvl-1)*300 + (sectors.energy.lvl-1)*600,
+                armyPower: 1 + ((sectors.armyEco.lvl-1)*0.05),
+                recruits: (sectors.mvd.lvl-1)*1000,
+                costRed: 1 - ((sectors.med.lvl-1)*0.05)
+            };
+        }
+
+        function updateUI() {
+            document.getElementById('ui-money').innerText = "$" + Math.floor(state.money).toLocaleString('en-US');
+            document.getElementById('ui-army').innerText = Math.floor(state.army).toLocaleString('ru-RU');
+            document.getElementById('ui-rep').innerText = state.rep;
+            document.getElementById('ui-turn').innerText = state.turn;
+
+            let b = getBonuses();
+            document.getElementById('ui-sec-income').innerText = "+$" + b.income.toLocaleString();
+            document.getElementById('ui-army-cost').innerText = "-$" + Math.floor((state.army/100) * b.costRed).toLocaleString();
+
+            // Кнопки секторов
+            for (let key in sectors) {
+                const btn = document.getElementById(`btn-sec-${key}`);
+                if (btn) {
+                    const cost = Math.floor(sectors[key].cost * Math.pow(1.5, sectors[key].lvl - 1));
+                    btn.disabled = state.money < cost || sectors[key].lvl >= 10;
+                    btn.innerText = sectors[key].lvl >= 10 ? "MAX" : "$" + cost.toLocaleString();
+                }
+            }
+            // Ядерка
+            const nukeBtn = document.getElementById('btn-nuke');
+            if (state.hasNuke) nukeBtn.innerText = "Куплено ✅";
+            nukeBtn.disabled = state.money < 50000 || state.hasNuke;
+        }
+
+        function nextTurn() {
+            state.turn++;
+            let b = getBonuses();
+            let income = 3000 + b.income;
+            income = Math.floor(income * (state.rep / 100));
+            let cost = Math.floor((state.army / 100) * b.costRed);
+            
+            state.money += (income - cost);
+            state.army += b.recruits;
+
+            // Враги растут
+            worldCountries.forEach(c => {
+                if (c.id !== state.playerCountry.id) c.army = Math.floor(c.army * 1.03);
+            });
+
+            updateUI();
+            renderWorld();
+            alert(`Ход ${state.turn}.\nДоход: +$${income}\nРасход: -$${cost}\nНабор в армию: +${b.recruits}`);
+        }
+
+        // --- ВКЛАДКА ЭКОНОМИКА ---
+        function switchEcoTab(cat, el) {
+            currentEcoTab = cat;
+            document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+            renderSectors();
+        }
+
+        function renderSectors() {
+            const container = document.getElementById('sectors-container');
+            container.innerHTML = '';
+            for (let key in sectors) {
+                const s = sectors[key];
+                if (s.cat !== currentEcoTab) continue;
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <div class="card-info">
+                        <div class="card-title">${s.icon} ${s.name} <span style="color:var(--accent); font-size:12px;">Ур.${s.lvl}/10</span></div>
+                        <div class="card-desc">${s.desc}</div>
+                    </div>
+                    <button class="btn-buy" id="btn-sec-${key}" onclick="upgradeSector('${key}')"></button>
+                `;
+                container.appendChild(card);
+            }
+            updateUI();
+        }
+
+        function upgradeSector(key) {
+            const s = sectors[key];
+            const cost = Math.floor(s.cost * Math.pow(1.5, s.lvl - 1));
+            if (state.money >= cost && s.lvl < 10) {
+                state.money -= cost;
+                s.lvl++;
+                renderSectors();
+            }
+        }
+
+        // --- ВКЛАДКА МИР ---
+        function renderWorld() {
+            const container = document.getElementById('world-container');
+            container.innerHTML = '<h3 style="margin-bottom: 10px;">Соседи по планете</h3>';
+            
+            worldCountries.forEach(c => {
+                if (c.id === state.playerCountry.id) return; // Себя не показываем
+                
+                const card = document.createElement('div');
+                card.className = 'country-card';
+                card.innerHTML = `
+                    <div class="country-header">
+                        <span>${c.flag} ${c.name}</span>
+                        <span class="army" style="font-size: 14px;">⚔️ ${Math.floor(c.army).toLocaleString()}</span>
+                    </div>
+                    <div class="country-actions">
+                        <button class="btn-red" onclick="openBattle('${c.id}')">Напасть</button>
+                        <button style="background: var(--accent);" onclick="demandTribute('${c.id}')">Потребовать дань</button>
+                        ${state.hasNuke ? `<button style="background: #8a0000; flex: 0.5;" onclick="useNuke('${c.id}')">💣</button>` : ''}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // --- ДЕЙСТВИЯ ---
+        function buyArmy(count, cost) {
+            if (state.money >= cost) { state.money -= cost; state.army += count; updateUI(); }
+        }
+
+        function buyNuke() {
+            if (state.money >= 50000) { state.money -= 50000; state.hasNuke = true; updateUI(); renderWorld(); }
+        }
+
+        function demandTribute(id) {
+            let c = worldCountries.find(x => x.id === id);
+            if (state.army > c.army * 1.5) {
+                state.money += 5000;
+                alert(`${c.name} испугалась и выплатила дань: +$5000`);
+            } else {
+                alert(`${c.name} отказалась платить. Ваша армия слишком мала для угроз.`);
+            }
+            updateUI();
+        }
+
+        function useNuke(id) {
+            let c = worldCountries.find(x => x.id === id);
+            c.army = Math.floor(c.army * 0.5);
+            state.hasNuke = false;
+            state.rep = Math.max(0, state.rep - 20);
+            alert(`💣 ЯДЕРНЫЙ УДАР ПО ${c.name}!\nИх армия уничтожена наполовину. Репутация упала.`);
+            updateUI(); renderWorld();
+        }
+
+        function openBattle(id) {
+            currentEnemy = worldCountries.find(x => x.id === id);
+            document.getElementById('battle-title').innerText = `Война с ${currentEnemy.name}`;
+            document.getElementById('battle-text').innerHTML = `
+                Ваша армия: <span class="army">${Math.floor(state.army).toLocaleString()}</span><br>
+                Армия врага: <span class="army">${Math.floor(currentEnemy.army).toLocaleString()}</span>
+            `;
+            document.getElementById('battle-modal').style.display = 'flex';
+        }
+
+        document.getElementById('btn-do-battle').onclick = () => {
+            let b = getBonuses();
+            let myPower = (state.army * b.armyPower) * (0.8 + Math.random()*0.4);
+            let enemyPower = currentEnemy.army * (0.8 + Math.random()*0.4);
+            
+            if (myPower > enemyPower) {
+                let losses = Math.floor(state.army * ((enemyPower/myPower)*0.4));
+                state.army -= losses;
+                state.money += 5000;
+                currentEnemy.army = 10000; // После захвата страна слабеет
+                alert(`ПОБЕДА! Вы разбили ${currentEnemy.name}.\nПотери: ${losses.toLocaleString()} солдат.\nТрофеи: +$5000`);
+            } else {
+                let losses = Math.floor(state.army * ((myPower/enemyPower)*0.5));
+                state.army -= losses;
+                alert(`ПОРАЖЕНИЕ! Армия ${currentEnemy.name} отбилась.\nПотери: ${losses.toLocaleString()} солдат.`);
+            }
+            document.getElementById('battle-modal').style.display = 'none';
+            updateUI(); renderWorld();
+        };
+
+        document.getElementById('btn-close-battle').onclick = () => {
+            document.getElementById('battle-modal').style.display = 'none';
+        };
+
+        // --- РЕКЛАМА (СИМУЛЯТОР) ---
+        function watchAd() {
+            // Здесь потом будет вызов Adsgram.
+            // Пока делаем симуляцию на 5 секунд.
+            const btn = event.target;
+            btn.innerText = "Загрузка рекламы...";
+            btn.disabled = true;
+
+            setTimeout(() => {
+                state.money += 10000;
+                alert("Вы получили $10,000 за просмотр рекламы!");
+                btn.innerText = "Смотреть рекламу";
+                btn.disabled = false;
+                updateUI();
+            }, 3000); // 3 секунды задержки
+        }
+
+        // --- НАВИГАЦИЯ ---
+        function switchTab(tab, el) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(`screen-${tab}`).classList.add('active');
+            el.classList.add('active');
+            
+            if (tab === 'eco') renderSectors();
+            if (tab === 'world') renderWorld();
+        }
+    </script>
+</body>
+</html>
